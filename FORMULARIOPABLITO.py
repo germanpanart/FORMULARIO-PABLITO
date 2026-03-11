@@ -17,6 +17,59 @@ import streamlit as st
 from fpdf import FPDF
 
 # ─────────────────────────────────────────────
+# UTILIDAD: LIMPIEZA DE TEXTO PARA PDF
+# ─────────────────────────────────────────────
+def safe(text: str) -> str:
+    """
+    Convierte caracteres especiales/Unicode a equivalentes ASCII
+    compatibles con la fuente Helvetica de fpdf2.
+    """
+    replacements = {
+        "\u2013": "-",   # en dash  –
+        "\u2014": "-",   # em dash  —
+        "\u2018": "'",   # comilla izq '
+        "\u2019": "'",   # comilla der '
+        "\u201c": '"',   # comilla doble izq "
+        "\u201d": '"',   # comilla doble der "
+        "\u2022": "-",   # bullet   •
+        "\u00e9": "e",   # é
+        "\u00f3": "o",   # ó
+        "\u00fa": "u",   # ú
+        "\u00ed": "i",   # í
+        "\u00e1": "a",   # á
+        "\u00f1": "n",   # ñ
+        "\u00fc": "u",   # ü
+        "\u00e0": "a",   # à
+        "\u00e8": "e",   # è
+        "\u00ec": "i",   # ì
+        "\u00f2": "o",   # ò
+        "\u00f9": "u",   # ù
+        "\u00c9": "E",   # É
+        "\u00d3": "O",   # Ó
+        "\u00da": "U",   # Ú
+        "\u00cd": "I",   # Í
+        "\u00c1": "A",   # Á
+        "\u00d1": "N",   # Ñ
+        "\u00dc": "U",   # Ü
+        "\u00bf": "?",   # ¿
+        "\u00a1": "!",   # ¡
+        "\u00b0": " grados",  # °
+        "\u2026": "...", # ellipsis …
+        "\u00b7": "-",   # middle dot ·
+        "\u2212": "-",   # minus sign −
+        "\u00d7": "x",   # multiplication ×
+        "\u00f7": "/",   # division ÷
+        "\u20ac": "EUR", # €
+        "\u00a9": "(c)", # ©
+        "\u00ae": "(R)", # ®
+    }
+    for char, replacement in replacements.items():
+        text = text.replace(char, replacement)
+    # Fallback: eliminar cualquier caracter fuera del rango latin-1 básico
+    return text.encode("latin-1", errors="replace").decode("latin-1")
+
+
+# ─────────────────────────────────────────────
 # CONFIGURACIÓN DE PÁGINA
 # ─────────────────────────────────────────────
 st.set_page_config(
@@ -45,7 +98,7 @@ class DiagnosticoPDF(FPDF):
         self.set_text_color(255, 255, 255)
         self.set_font("Helvetica", "B", 13)
         self.set_xy(10, 4)
-        self.cell(0, 10, "TechRepair Consulting  |  Diagnóstico Operativo", ln=False)
+        self.cell(0, 10, safe("TechRepair Consulting  |  Diagnostico Operativo"), ln=False)
         self.ln(20)
 
     def footer(self):
@@ -55,17 +108,17 @@ class DiagnosticoPDF(FPDF):
         self.set_text_color(255, 255, 255)
         self.set_font("Helvetica", "I", 8)
         self.set_y(-11)
-        self.cell(0, 6, f"Página {self.page_no()}  |  Documento confidencial  |  {date.today().strftime('%d/%m/%Y')}", align="C")
+        self.cell(0, 6, safe(f"Pagina {self.page_no()}  |  Documento confidencial  |  {date.today().strftime('%d/%m/%Y')}"), align="C")
 
     # ── Utilidades de layout ─────────────────
 
     def section_title(self, title: str) -> None:
-        """Renderiza un título de sección con fondo de acento."""
+        """Renderiza un titulo de seccion con fondo de acento."""
         self.ln(4)
         self.set_fill_color(*self.ACCENT_COLOR)
         self.set_text_color(255, 255, 255)
         self.set_font("Helvetica", "B", 11)
-        self.cell(0, 8, f"  {title}", ln=True, fill=True)
+        self.cell(0, 8, safe(f"  {title}"), ln=True, fill=True)
         self.ln(2)
         self.set_text_color(*self.DARK_GRAY)
 
@@ -73,22 +126,19 @@ class DiagnosticoPDF(FPDF):
         """Renderiza una etiqueta y su valor."""
         self.set_font("Helvetica", "B", 9)
         self.set_text_color(*self.BRAND_COLOR)
-        self.cell(60, 6, label + ":", ln=False)
+        self.cell(60, 6, safe(label + ":"), ln=False)
         self.set_font("Helvetica", "", 9)
         self.set_text_color(*self.DARK_GRAY)
-        # multi_cell para textos largos
-        x_after_label = self.get_x()
-        y_before = self.get_y()
-        self.multi_cell(0, 6, value if value.strip() else "—")
+        self.multi_cell(0, 6, safe(value if value.strip() else "-"))
         self.set_xy(10, self.get_y())
 
     def bullet_item(self, text: str) -> None:
-        """Renderiza un ítem de lista con viñeta."""
+        """Renderiza un item de lista con vineta."""
         self.set_font("Helvetica", "", 9)
         self.set_text_color(*self.DARK_GRAY)
         self.set_x(14)
-        self.cell(6, 6, chr(149), ln=False)   # bullet •
-        self.multi_cell(0, 6, text)
+        self.cell(6, 6, "-", ln=False)
+        self.multi_cell(0, 6, safe(text))
         self.set_x(10)
 
     def cover_block(self, negocio: str, responsable: str, fecha: str) -> None:
@@ -100,11 +150,11 @@ class DiagnosticoPDF(FPDF):
         self.set_xy(14, self.get_y() + 4)
         self.set_font("Helvetica", "B", 16)
         self.set_text_color(*self.BRAND_COLOR)
-        self.cell(0, 8, negocio, ln=True)
+        self.cell(0, 8, safe(negocio), ln=True)
         self.set_x(14)
         self.set_font("Helvetica", "", 10)
         self.set_text_color(*self.DARK_GRAY)
-        self.cell(0, 6, f"Responsable: {responsable}   |   Fecha: {fecha}", ln=True)
+        self.cell(0, 6, safe(f"Responsable: {responsable}   |   Fecha: {fecha}"), ln=True)
         self.ln(8)
 
 
@@ -132,7 +182,7 @@ def generar_pdf(datos: dict) -> bytes:
     estados_sel = datos["estados_servicio"]
     pdf.set_font("Helvetica", "", 9)
     pdf.set_text_color(*DiagnosticoPDF.DARK_GRAY)
-    pdf.multi_cell(0, 6, "Estados activos en el flujo actual:")
+    pdf.multi_cell(0, 6, safe("Estados activos en el flujo actual:"))
     for estado in estados_sel:
         pdf.bullet_item(estado)
     pdf.ln(2)
@@ -158,7 +208,7 @@ def generar_pdf(datos: dict) -> bytes:
     # ── SECCIÓN 4: Comunicación con clientes ──
     pdf.section_title("4. Metas de Comunicación con Clientes")
     canales_sel = datos["canales_comunicacion"]
-    pdf.multi_cell(0, 6, "Canales utilizados actualmente:")
+    pdf.multi_cell(0, 6, safe("Canales utilizados actualmente:"))
     for canal in canales_sel:
         pdf.bullet_item(canal)
     pdf.ln(2)
@@ -173,19 +223,19 @@ def generar_pdf(datos: dict) -> bytes:
     for i, rec in enumerate(recomendaciones, 1):
         pdf.set_font("Helvetica", "B", 9)
         pdf.set_text_color(*DiagnosticoPDF.BRAND_COLOR)
-        pdf.cell(0, 6, f"  Rec. {i}", ln=True)
+        pdf.cell(0, 6, safe(f"  Rec. {i}"), ln=True)
         pdf.set_font("Helvetica", "", 9)
         pdf.set_text_color(*DiagnosticoPDF.DARK_GRAY)
         pdf.set_x(16)
-        pdf.multi_cell(0, 6, rec)
+        pdf.multi_cell(0, 6, safe(rec))
         pdf.ln(1)
 
     # ── CIERRE ────────────────────────────────
     pdf.ln(6)
     pdf.set_font("Helvetica", "I", 8)
     pdf.set_text_color(150, 150, 150)
-    pdf.multi_cell(0, 5, "Este diagnóstico fue generado automáticamente con base en las respuestas proporcionadas. "
-                         "Para un análisis personalizado en profundidad, contacte a un consultor certificado.")
+    pdf.multi_cell(0, 5, safe("Este diagnostico fue generado automaticamente con base en las respuestas proporcionadas. "
+                         "Para un analisis personalizado en profundidad, contacte a un consultor certificado."))
 
     return bytes(pdf.output())
 
@@ -329,7 +379,7 @@ def main():
     with col3:
         tiempo_reparacion = st.selectbox(
             "Tiempo promedio de reparación",
-            ["Menos de 1 día", "1–2 días", "3–5 días", "Más de 5 días", "Variable"],
+            ["Menos de 1 dia", "1-2 dias", "3-5 dias", "Mas de 5 dias", "Variable"],
         )
     with col4:
         herramienta_seguimiento = st.text_input(
